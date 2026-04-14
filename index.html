@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="theme-color" content="#1f3a5f" />
+<title>AI Safety Applications Tracker</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #f5f6f8;
+    color: #1a1a1a;
+    line-height: 1.45;
+    padding-bottom: 100px;
+    min-height: 100vh;
+  }
+  header {
+    background: #1f3a5f;
+    color: white;
+    padding: 20px 16px 16px;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+  }
+  header h1 { font-size: 20px; font-weight: 600; margin-bottom: 4px; }
+  header .subtitle { font-size: 13px; opacity: 0.85; }
+  .stats {
+    display: flex;
+    gap: 8px;
+    padding: 12px 16px;
+    overflow-x: auto;
+    background: white;
+    border-bottom: 1px solid #e5e7eb;
+  }
+  .stat {
+    flex-shrink: 0;
+    padding: 10px 14px;
+    background: #f3f4f6;
+    border-radius: 10px;
+    text-align: center;
+    min-width: 80px;
+  }
+  .stat .num { font-size: 20px; font-weight: 700; color: #1f3a5f; }
+  .stat .label { font-size: 11px; color: #6b7280; margin-top: 2px; }
+  .filters {
+    display: flex;
+    gap: 6px;
+    padding: 12px 16px;
+    overflow-x: auto;
+    background: white;
+    border-bottom: 1px solid #e5e7eb;
+  }
+  .filter-btn {
+    flex-shrink: 0;
+    padding: 6px 12px;
+    border: 1px solid #d1d5db;
+    background: white;
+    border-radius: 16px;
+    font-size: 13px;
+    cursor: pointer;
+    color: #4b5563;
+  }
+  .filter-btn.active {
+    background: #1f3a5f;
+    color: white;
+    border-color: #1f3a5f;
+  }
+  main { padding: 12px; }
+  .app-card {
+    background: white;
+    border-radius: 12px;
+    padding: 14px;
+    margin-bottom: 10px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    cursor: pointer;
+    transition: transform 0.1s;
+  }
+  .app-card:active { transform: scale(0.99); }
+  .app-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+    margin-bottom: 6px;
+  }
+  .app-name { font-weight: 600; font-size: 15px; flex: 1; }
+  .badge {
+    font-size: 11px;
+    padding: 3px 8px;
+    border-radius: 8px;
+    font-weight: 500;
+    flex-shrink: 0;
+  }
+  .badge-pending { background: #fef3c7; color: #92400e; }
+  .badge-accepted { background: #d1fae5; color: #065f46; }
+  .badge-rejected { background: #fee2e2; color: #991b1b; }
+  .badge-waitlist { background: #e0e7ff; color: #3730a3; }
+  .badge-withdrawn { background: #f3f4f6; color: #4b5563; }
+  .app-meta {
+    font-size: 12px;
+    color: #6b7280;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .app-meta span { white-space: nowrap; }
+  .empty-state {
+    text-align: center;
+    padding: 60px 20px;
+    color: #9ca3af;
+  }
+  .empty-state h3 { font-size: 16px; margin-bottom: 8px; color: #4b5563; }
+  .empty-state p { font-size: 14px; }
+
+  .fab-container {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    z-index: 20;
+  }
+  .fab {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: #1f3a5f;
+    color: white;
+    border: none;
+    font-size: 24px;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .fab-secondary {
+    width: 44px;
+    height: 44px;
+    background: white;
+    color: #1f3a5f;
+    font-size: 18px;
+    align-self: flex-end;
+  }
+
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.5);
+    z-index: 100;
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .modal-overlay.active { display: flex; }
+  .modal {
+    background: white;
+    width: 100%;
+    max-width: 600px;
+    max-height: 92vh;
+    overflow-y: auto;
+    border-radius: 16px 16px 0 0;
+    padding: 20px;
+    padding-bottom: calc(20px + env(safe-area-inset-bottom));
+  }
+  .modal h2 { font-size: 18px; margin-bottom: 16px; }
+  .form-group { margin-bottom: 14px; }
+  .form-group label {
+    display: block;
+    font-size: 13px;
+    font-weight: 500;
+    margin-bottom: 6px;
+    color: #374151;
+  }
+  .form-group input,
+  .form-group select,
+  .form-group textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    font-size: 15px;
+    font-family: inherit;
+    background: white;
+  }
+  .form-group textarea { min-height: 70px; resize: vertical; }
+  .form-group input:focus,
+  .form-group select:focus,
+  .form-group textarea:focus {
+    outline: none;
+    border-color: #1f3a5f;
+    box-shadow: 0 0 0 3px rgba(31,58,95,0.1);
+  }
+  .form-row { display: flex; gap: 10px; }
+  .form-row > .form-group { flex: 1; }
+
+  .button-row {
+    display: flex;
+    gap: 10px;
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid #e5e7eb;
+  }
+  .btn {
+    flex: 1;
+    padding: 12px;
+    border-radius: 8px;
+    border: none;
+    font-size: 15px;
+    font-weight: 500;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .btn-primary { background: #1f3a5f; color: white; }
+  .btn-secondary { background: #f3f4f6; color: #374151; }
+  .btn-danger { background: #fee2e2; color: #991b1b; flex: 0 0 auto; padding: 12px 16px; }
+
+  .detail-section {
+    margin-bottom: 16px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid #f3f4f6;
+  }
+  .detail-section:last-child { border-bottom: none; }
+  .detail-label { font-size: 12px; color: #6b7280; margin-bottom: 4px; }
+  .detail-value { font-size: 15px; word-break: break-word; }
+  .detail-value a { color: #1f3a5f; }
+
+  @media (min-width: 768px) {
+    main { max-width: 800px; margin: 0 auto; padding: 20px; }
+    header { max-width: 800px; margin: 0 auto; border-radius: 0 0 12px 12px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>AI Safety Applications Tracker</h1>
+  <div class="subtitle" id="subtitle">Loading...</div>
+</header>
+
+<div class="stats" id="stats"></div>
+
+<div class="filters" id="filters">
+  <button class="filter-btn active" data-filter="all">All</button>
+  <button class="filter-btn" data-filter="pending">Pending</button>
+  <button class="filter-btn" data-filter="accepted">Accepted</button>
+  <button class="filter-btn" data-filter="rejected">Rejected</button>
+  <button class="filter-btn" data-filter="waitlist">Waitlist</button>
+</div>
+
+<main>
+  <div id="app-list"></div>
+</main>
+
+<div class="fab-container">
+  <button class="fab fab-secondary" onclick="openMenu()" title="Menu">⋯</button>
+  <button class="fab" onclick="openAddModal()" title="Add application">+</button>
+</div>
+
+<!-- Add/Edit Modal -->
+<div class="modal-overlay" id="formModal">
+  <div class="modal">
+    <h2 id="formTitle">New Application</h2>
+    <form id="appForm" onsubmit="saveApp(event)">
+      <input type="hidden" id="appId" />
+      <div class="form-group">
+        <label>Program / Role Name *</label>
+        <input type="text" id="name" required />
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Type</label>
+          <select id="type">
+            <option value="Fellowship">Fellowship</option>
+            <option value="Grant">Grant</option>
+            <option value="Course">Course</option>
+            <option value="Job">Job</option>
+            <option value="EOI">Expression of Interest</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Status</label>
+          <select id="status">
+            <option value="pending">Pending</option>
+            <option value="accepted">Accepted</option>
+            <option value="rejected">Rejected</option>
+            <option value="waitlist">Waitlist</option>
+            <option value="withdrawn">Withdrawn</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Submitted Date</label>
+          <input type="date" id="submitted" />
+        </div>
+        <div class="form-group">
+          <label>Response Expected</label>
+          <input type="date" id="expectedResponse" />
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Amount Requested (if grant)</label>
+        <input type="text" id="amount" placeholder="e.g. $21,000" />
+      </div>
+      <div class="form-group">
+        <label>Link</label>
+        <input type="url" id="link" placeholder="https://..." />
+      </div>
+      <div class="form-group">
+        <label>Notes</label>
+        <textarea id="notes" placeholder="Any context, contacts, next steps..."></textarea>
+      </div>
+      <div class="button-row">
+        <button type="button" class="btn btn-danger" id="deleteBtn" onclick="deleteApp()" style="display:none;">Delete</button>
+        <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Detail View Modal -->
+<div class="modal-overlay" id="detailModal">
+  <div class="modal">
+    <h2 id="detailTitle"></h2>
+    <div id="detailBody"></div>
+    <div class="button-row">
+      <button class="btn btn-secondary" onclick="closeDetail()">Close</button>
+      <button class="btn btn-primary" onclick="editFromDetail()">Edit</button>
+    </div>
+  </div>
+</div>
+
+<!-- Menu Modal -->
+<div class="modal-overlay" id="menuModal">
+  <div class="modal">
+    <h2>Menu</h2>
+    <div class="form-group">
+      <button class="btn btn-secondary" style="width:100%; margin-bottom:10px;" onclick="exportData()">Export Backup (JSON)</button>
+      <button class="btn btn-secondary" style="width:100%; margin-bottom:10px;" onclick="document.getElementById('importFile').click()">Import Backup (JSON)</button>
+      <input type="file" id="importFile" accept=".json" style="display:none;" onchange="importData(event)" />
+    </div>
+    <div class="button-row">
+      <button class="btn btn-secondary" onclick="closeMenu()">Close</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = 'aiSafetyApps_v1';
+
+const SEED_DATA = [
+  {
+    id: 'seed-1',
+    name: 'Anthropic AI Security Fellows Program',
+    type: 'Fellowship',
+    status: 'pending',
+    submitted: '2026-04-13',
+    expectedResponse: '2026-05-25',
+    amount: '',
+    link: 'https://www.anthropic.com/research/fellows-program',
+    notes: 'Submitted essays framed around "defender mindset" from QA background. Very competitive. Berkeley or London, May/July 2026 cohort.'
+  },
+  {
+    id: 'seed-2',
+    name: 'BlueDot Impact — Technical AI Safety Course',
+    type: 'Course',
+    status: 'pending',
+    submitted: '2026-04-13',
+    expectedResponse: '2026-04-30',
+    amount: '',
+    link: 'https://bluedot.org',
+    notes: 'Application + availability confirmed for May 4 – June 14, 2026. Contact: Sam Dower. Free book ordered. Free 2-hour Future of AI course to do before cohort starts.'
+  },
+  {
+    id: 'seed-3',
+    name: 'Coefficient Giving — Career Development Grant',
+    type: 'Grant',
+    status: 'pending',
+    submitted: '2026-04-13',
+    expectedResponse: '2026-05-25',
+    amount: '$21,000',
+    link: 'https://www.openphilanthropy.org/career-development-and-transition-funding/',
+    notes: 'For 6-month transition. Rolling review ~6 weeks. Check spam for confirmation. Contact: careerdevelopmentfunding@coefficientgiving.org'
+  },
+  {
+    id: 'seed-4',
+    name: 'ARENA 9.0 — Expression of Interest',
+    type: 'EOI',
+    status: 'pending',
+    submitted: '2026-04-13',
+    expectedResponse: '',
+    amount: '',
+    link: 'https://www.arena.education',
+    notes: 'EoI on file for future cycle (likely autumn 2026). 4-5 week in-person bootcamp in London (LISA). No stipend but housing/food/travel covered.'
+  },
+  {
+    id: 'seed-5',
+    name: 'GovAI — Winter Fellowship 2027 + Support Roles',
+    type: 'EOI',
+    status: 'pending',
+    submitted: '2026-04-13',
+    expectedResponse: '',
+    amount: '',
+    link: 'https://www.governance.ai',
+    notes: 'Checked: UK Winter Fellowship 2027, Research Support Roles, Operations and Admin Roles. Applied track was closed.'
+  },
+  {
+    id: 'seed-6',
+    name: 'Long-Term Future Fund (LTFF)',
+    type: 'Grant',
+    status: 'pending',
+    submitted: '2026-04-14',
+    expectedResponse: '2026-06-09',
+    amount: '$22,500',
+    link: 'https://funds.effectivealtruism.org/funds/far-future',
+    notes: 'PromptInjectBench project funding. Backup to Coefficient Giving. References: Shawn Monga, Maaike van Putten. 6-8 week review.'
+  }
+];
+
+let apps = [];
+let currentFilter = 'all';
+let editingDetailId = null;
+
+function loadData() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      apps = JSON.parse(raw);
+    } else {
+      apps = [...SEED_DATA];
+      saveData();
+    }
+  } catch (e) {
+    apps = [...SEED_DATA];
+  }
+}
+
+function saveData() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(apps));
+  } catch (e) {
+    alert('Could not save data. Your browser may be in private mode.');
+  }
+}
+
+function render() {
+  const filtered = currentFilter === 'all' ? apps : apps.filter(a => a.status === currentFilter);
+  const list = document.getElementById('app-list');
+
+  if (filtered.length === 0) {
+    list.innerHTML = `
+      <div class="empty-state">
+        <h3>No applications ${currentFilter === 'all' ? 'yet' : 'in this category'}</h3>
+        <p>Tap the + button to add one.</p>
+      </div>`;
+  } else {
+    filtered.sort((a, b) => (b.submitted || '').localeCompare(a.submitted || ''));
+    list.innerHTML = filtered.map(a => `
+      <div class="app-card" onclick="openDetail('${a.id}')">
+        <div class="app-card-header">
+          <div class="app-name">${escapeHtml(a.name)}</div>
+          <span class="badge badge-${a.status}">${a.status}</span>
+        </div>
+        <div class="app-meta">
+          <span>📋 ${escapeHtml(a.type || '—')}</span>
+          ${a.submitted ? `<span>📅 ${formatDate(a.submitted)}</span>` : ''}
+          ${a.amount ? `<span>💰 ${escapeHtml(a.amount)}</span>` : ''}
+        </div>
+      </div>
+    `).join('');
+  }
+
+  renderStats();
+}
+
+function renderStats() {
+  const stats = {
+    total: apps.length,
+    pending: apps.filter(a => a.status === 'pending').length,
+    accepted: apps.filter(a => a.status === 'accepted').length,
+    rejected: apps.filter(a => a.status === 'rejected').length
+  };
+
+  document.getElementById('stats').innerHTML = `
+    <div class="stat"><div class="num">${stats.total}</div><div class="label">Total</div></div>
+    <div class="stat"><div class="num">${stats.pending}</div><div class="label">Pending</div></div>
+    <div class="stat"><div class="num">${stats.accepted}</div><div class="label">Accepted</div></div>
+    <div class="stat"><div class="num">${stats.rejected}</div><div class="label">Rejected</div></div>
+  `;
+
+  const updated = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  document.getElementById('subtitle').textContent = `${stats.total} applications · Last opened ${updated}`;
+}
+
+function openAddModal() {
+  document.getElementById('formTitle').textContent = 'New Application';
+  document.getElementById('appForm').reset();
+  document.getElementById('appId').value = '';
+  document.getElementById('deleteBtn').style.display = 'none';
+  document.getElementById('formModal').classList.add('active');
+}
+
+function openEditModal(id) {
+  const app = apps.find(a => a.id === id);
+  if (!app) return;
+  document.getElementById('formTitle').textContent = 'Edit Application';
+  document.getElementById('appId').value = app.id;
+  document.getElementById('name').value = app.name || '';
+  document.getElementById('type').value = app.type || 'Fellowship';
+  document.getElementById('status').value = app.status || 'pending';
+  document.getElementById('submitted').value = app.submitted || '';
+  document.getElementById('expectedResponse').value = app.expectedResponse || '';
+  document.getElementById('amount').value = app.amount || '';
+  document.getElementById('link').value = app.link || '';
+  document.getElementById('notes').value = app.notes || '';
+  document.getElementById('deleteBtn').style.display = 'block';
+  document.getElementById('formModal').classList.add('active');
+}
+
+function closeModal() {
+  document.getElementById('formModal').classList.remove('active');
+}
+
+function saveApp(e) {
+  e.preventDefault();
+  const id = document.getElementById('appId').value;
+  const data = {
+    id: id || 'app-' + Date.now(),
+    name: document.getElementById('name').value.trim(),
+    type: document.getElementById('type').value,
+    status: document.getElementById('status').value,
+    submitted: document.getElementById('submitted').value,
+    expectedResponse: document.getElementById('expectedResponse').value,
+    amount: document.getElementById('amount').value.trim(),
+    link: document.getElementById('link').value.trim(),
+    notes: document.getElementById('notes').value.trim()
+  };
+
+  if (id) {
+    const idx = apps.findIndex(a => a.id === id);
+    if (idx >= 0) apps[idx] = data;
+  } else {
+    apps.push(data);
+  }
+
+  saveData();
+  render();
+  closeModal();
+}
+
+function deleteApp() {
+  const id = document.getElementById('appId').value;
+  if (!id) return;
+  if (!confirm('Delete this application? This cannot be undone.')) return;
+  apps = apps.filter(a => a.id !== id);
+  saveData();
+  render();
+  closeModal();
+}
+
+function openDetail(id) {
+  const app = apps.find(a => a.id === id);
+  if (!app) return;
+  editingDetailId = id;
+
+  document.getElementById('detailTitle').textContent = app.name;
+  document.getElementById('detailBody').innerHTML = `
+    <div class="detail-section">
+      <div class="detail-label">Status</div>
+      <div class="detail-value"><span class="badge badge-${app.status}">${app.status}</span></div>
+    </div>
+    <div class="detail-section">
+      <div class="detail-label">Type</div>
+      <div class="detail-value">${escapeHtml(app.type || '—')}</div>
+    </div>
+    ${app.submitted ? `
+    <div class="detail-section">
+      <div class="detail-label">Submitted</div>
+      <div class="detail-value">${formatDate(app.submitted)}</div>
+    </div>` : ''}
+    ${app.expectedResponse ? `
+    <div class="detail-section">
+      <div class="detail-label">Response Expected</div>
+      <div class="detail-value">${formatDate(app.expectedResponse)}</div>
+    </div>` : ''}
+    ${app.amount ? `
+    <div class="detail-section">
+      <div class="detail-label">Amount Requested</div>
+      <div class="detail-value">${escapeHtml(app.amount)}</div>
+    </div>` : ''}
+    ${app.link ? `
+    <div class="detail-section">
+      <div class="detail-label">Link</div>
+      <div class="detail-value"><a href="${escapeAttr(app.link)}" target="_blank" rel="noopener">${escapeHtml(app.link)}</a></div>
+    </div>` : ''}
+    ${app.notes ? `
+    <div class="detail-section">
+      <div class="detail-label">Notes</div>
+      <div class="detail-value" style="white-space: pre-wrap;">${escapeHtml(app.notes)}</div>
+    </div>` : ''}
+  `;
+  document.getElementById('detailModal').classList.add('active');
+}
+
+function closeDetail() {
+  document.getElementById('detailModal').classList.remove('active');
+  editingDetailId = null;
+}
+
+function editFromDetail() {
+  if (!editingDetailId) return;
+  closeDetail();
+  openEditModal(editingDetailId);
+}
+
+function openMenu() { document.getElementById('menuModal').classList.add('active'); }
+function closeMenu() { document.getElementById('menuModal').classList.remove('active'); }
+
+function exportData() {
+  const blob = new Blob([JSON.stringify(apps, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `applications-backup-${new Date().toISOString().split('T')[0]}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  closeMenu();
+}
+
+function importData(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const data = JSON.parse(e.target.result);
+      if (!Array.isArray(data)) throw new Error('Invalid format');
+      if (!confirm(`Replace current data with ${data.length} imported applications?`)) return;
+      apps = data;
+      saveData();
+      render();
+      closeMenu();
+      alert('Import successful.');
+    } catch (err) {
+      alert('Could not import file. Make sure it is a valid backup JSON.');
+    }
+  };
+  reader.readAsText(file);
+  event.target.value = '';
+}
+
+function formatDate(iso) {
+  if (!iso) return '';
+  const d = new Date(iso + 'T00:00:00');
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+function escapeHtml(s) {
+  if (!s) return '';
+  return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+}
+function escapeAttr(s) { return escapeHtml(s); }
+
+// Filter buttons
+document.querySelectorAll('.filter-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentFilter = btn.dataset.filter;
+    render();
+  });
+});
+
+// Close modals when tapping outside
+document.querySelectorAll('.modal-overlay').forEach(overlay => {
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) {
+      overlay.classList.remove('active');
+    }
+  });
+});
+
+// Initialize
+loadData();
+render();
+</script>
+
+</body>
+</html>
